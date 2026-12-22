@@ -6,18 +6,18 @@
 
 # This script must be run in the application root directory
 function header {
-  python2 -c "s=\"$1\";print \"--\",s,\"-\"*(78-len(s))"
+  python3 -c 'import sys; s = sys.argv[1]; print("--", s, "-" * (78 - len(s)))' "$1"
 }
 
 function status_message {
   echo "    $1"
 }
 
-python3.6 -m venv --clear smoketest
+python3 -m venv --clear smoketest
 source smoketest/bin/activate
 smoketest/bin/pip install --no-cache-dir -U .
 
-for host in `grep -v ^# test/test_host_list`
+for host in `grep -v ^# tests/test_host_list`
 do
 	header "Testing $host"
 	status_message "Running Status:"

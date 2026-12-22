@@ -2,14 +2,25 @@
 # Copyrights licensed under the New BSD License
 # See the accompanying LICENSE.txt file for terms.
 
-from .dlipower import Outlet, PowerSwitch, DLIPowerException
-
 import importlib.metadata
 import json
 import os
+import tomllib
+from pathlib import Path
+
+from .dlipower import Outlet, PowerSwitch, DLIPowerException
 
 __all__ = ["dlipower"]
-__version__ = importlib.metadata.version("dlipower")
+try:
+    __version__ = importlib.metadata.version("dlipower")
+except importlib.metadata.PackageNotFoundError:
+    # Source checkouts can be imported before installing the distribution.
+    project_file = Path(__file__).resolve().parent.parent / "pyproject.toml"
+    if project_file.is_file():
+        with project_file.open("rb") as fh:
+            __version__ = tomllib.load(fh)["project"]["version"]
+    else:
+        __version__ = "0.0.0"
 __git_version__ = str("")
 __git_origin__ = str("")
 __git_branch__ = str("")
@@ -19,7 +30,7 @@ __source_url__ = str("")
 # noinspection PyUnresolvedReferences
 __metadata_filename__ = os.path.join(os.path.dirname(__file__), "package_metadata.json")
 if os.path.exists(__metadata_filename__):  # pragma: no cover
-    with open(__metadata_filename__) as fh:
+    with open(__metadata_filename__, encoding="utf-8") as fh:
         _package_metadata = json.load(fh)
         __version__ = str(_package_metadata["version"])
         __git_version__ = str(_package_metadata["git_version"])

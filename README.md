@@ -17,6 +17,17 @@ switch from python programs.
 When run as a script this acts as a command
 line utility to manage the DLI Power switch.
 
+## Installation
+
+This release supports Python 3.11 through 3.15.
+To install from this repository, run `python -m pip install .`.
+To install the test dependencies, run `python -m pip install '.[test]'`.
+
+Power operations raise `DLIPowerException` if communication fails after
+retrying. `verify()` returns `False` when the switch is unreachable. A power
+cycle uses the switch's native command and reports whether it was accepted,
+with the actual cycle timing controlled by the switch.
+
 # SUPPORTED DEVICES
 This module has been tested against the following 
 Digital Loggers Power network power switches:

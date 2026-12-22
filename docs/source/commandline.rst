@@ -7,7 +7,7 @@ dlipower script
 ===============
 This script provides a command line interface to the dli power switches.
 
-.. code-block:: bash
+.. code-block:: text
 
     Usage: dlipower [options] [status|on|off|cycle|get_outlet_name|set_outlet_name] [range] [newname]
 
@@ -17,8 +17,8 @@ This script provides a command line interface to the dli power switches.
       --timeout=TIMEOUT     Timeout for value for power switch communication
                             (default none)
       --cycletime=CYCLETIME
-                            Delay betwween off/on states for power cycle
-                            operations (default none)
+                            Legacy option. The native cycle command uses
+                            the switch's configured delay.
       --user=USER           userid to connect with (default none)
       --password=PASSWORD   password (default none)
       --save_settings       Save the settings to the configuration file
@@ -28,7 +28,7 @@ This script provides a command line interface to the dli power switches.
       range - One or more ports delimited by commas
         Example:
           1,3,5-9 (Refers to outlets 1,3,5,6,7,8,9)
-      newname - The name to rename the outlet to```
+      newname - The new outlet name
 
 
 fence_dli

@@ -1,5 +1,7 @@
 dlipower/package_metadata.json
-.pyc
+*.pyc
+__pycache__/
+.pytest_cache/
 .idea
 dist
 build
@@ -15,4 +17,5 @@ dlipower/package_metadata.json
 /.ipynb_checkpoints
 /Untitled.ipynb
 /coverage.xml
+/coverage_*.xml
 /pytest_*.xml

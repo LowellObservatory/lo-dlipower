@@ -1,3 +1,4 @@
-include README.rst
+include README.md
 include dlipower/package_metadata.json
 include LICENSE.txt
+recursive-include tests/cassettes *.yaml
