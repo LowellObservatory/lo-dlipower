@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 # Copyright (c) 2009-2015, Dwight Hubbard
 # Copyrights licensed under the New BSD License
 # See the accompanying LICENSE.txt file for terms.
@@ -24,7 +24,6 @@ Digital Loggers Web Power Switch management
                 WebPowerSwitch V
                 Ethernet Power Controller III
 """
-from __future__ import print_function
 import sys
 import optparse
 from dlipower import PowerSwitch
@@ -71,7 +70,7 @@ if __name__ == "__main__":
     )
     parser.add_option(
         '--cycletime', dest='cycletime', default=None, type=int,
-        help="Delay betwween off/on states for power cycle operations (default %default)"
+        help="Legacy option; native power cycling uses the switch's configured delay"
     )
     parser.add_option('--user', dest='user', default=None,
                       help="userid to connect with (default %default)")
@@ -110,6 +109,7 @@ if __name__ == "__main__":
                 rc = __command_on_outlets('off', outlet_range)
                 if rc and not options.quiet:
                     print("Power off operation failed", file=sys.stderr)
+                sys.exit(rc)
             elif operation in ['cycle']:
                 sys.exit(__command_on_outlets('cycle', outlet_range))
             elif operation in ['get_name', 'getname', 'get_outlet_name',
@@ -118,7 +118,14 @@ if __name__ == "__main__":
                     __command_on_outlets('get_outlet_name', outlet_range)))
             elif operation in ['set_name', 'setname', 'set_outlet_name',
                                'setoutletname']:
-                sys.exit(switch.set_outlet_name(args[1], args[2]))
+                if len(args) != 3:
+                    parser.error("set_outlet_name requires an outlet and a name")
+                try:
+                    sys.exit(not switch.set_outlet_name(args[1], args[2]))
+                except DLIPowerException as e:
+                    if not options.quiet:
+                        print(e, file=sys.stderr)
+                    sys.exit(1)
             else:
                 print("Unknown argument %s" % args[0])
     else:

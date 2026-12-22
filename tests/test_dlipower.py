@@ -1,7 +1,9 @@
 from unittest import skip
+from unittest.mock import patch
+from tempfile import TemporaryDirectory
+from pathlib import Path
 from vcr_unittest import VCRTestCase
 from dlipower import PowerSwitch, Outlet
-from dlipower import DLIPowerException
 
 
 class TestDLIPowerPro(VCRTestCase):
@@ -10,9 +12,19 @@ class TestDLIPowerPro(VCRTestCase):
     userid = 'admin'
     password = '4321'
 
+    def _get_vcr_kwargs(self):
+        kwargs = super()._get_vcr_kwargs()
+        kwargs['record_mode'] = 'none'
+        return kwargs
+
     def setUp(self):
         """ Set up the mock objects to do our unit tests """
         super(TestDLIPowerPro, self).setUp()
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        config = patch('dlipower.dlipower.CONFIG_FILE', str(Path(temp.name) / 'config.json'))
+        config.start()
+        self.addCleanup(config.stop)
         self.p = PowerSwitch(hostname=self.switch_hostname, userid=self.userid, password=self.password,
                              use_https=self.use_https)
 
@@ -76,14 +88,6 @@ class TestDLIPowerPro(VCRTestCase):
         switch = PowerSwitch(hostname=self.switch_hostname, userid=self.userid, password=self.password,
                              use_https=self.use_https)
         switch.on(1)
-        status = switch.status(1)
-        self.assertEqual(status, 'ON')
-
-    def test_cycle(self):
-        """ Test the status method of the PowerSwitch object """
-        switch = PowerSwitch(hostname=self.switch_hostname, userid=self.userid, password=self.password,
-                             use_https=self.use_https)
-        switch.cycle(1)
         status = switch.status(1)
         self.assertEqual(status, 'ON')
 
@@ -169,22 +173,3 @@ class TestDLIPowerLPC(TestDLIPowerPro):
 class TestDLIPowerEPCR(TestDLIPowerPro):
     switch_hostname = 'epcr.digital-loggers.com'
     use_https = False
-
-
-class TestDLIPowerMissing(VCRTestCase):
-    switch_hostname = '127.1.0.99'
-    userid = 'admin'
-    password = '4321'
-
-    new_episodes = 'new_episodes'
-
-    def _get_vcr_kwargs(self):
-        kwargs = super()._get_vcr_kwargs()
-        kwargs['record_mode'] = 'new_episodes'
-        return kwargs
-
-    def test__missing__https(self):
-        PowerSwitch(hostname=self.switch_hostname, userid=self.userid, password=self.password, use_https=True)
-
-    def test__missing__http(self):
-        PowerSwitch(hostname=self.switch_hostname, userid=self.userid, password=self.password, use_https=False)

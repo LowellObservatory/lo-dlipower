@@ -1,4 +1,4 @@
-#!/usr/bin/python
+#!/usr/bin/env python3
 # Copyright (c) 2009-2015, Dwight Hubbard
 # Copyrights licensed under the New BSD License
 # See the accompanying LICENSE.txt file for terms.
@@ -16,11 +16,12 @@ Notes
 -----
 This module has been tested against the following
 Digital Loggers Power network power switches:
-  WebPowerSwitch II
-  WebPowerSwitch III
-  WebPowerSwitch IV
-  WebPowerSwitch V
-  Ethernet Power Controller III
+
+* WebPowerSwitch II
+* WebPowerSwitch III
+* WebPowerSwitch IV
+* WebPowerSwitch V
+* Ethernet Power Controller III
 
 Examples
 --------
@@ -103,7 +104,6 @@ import json
 import logging
 import multiprocessing
 import os
-import time
 
 import requests
 import requests.exceptions
@@ -132,8 +132,7 @@ CONFIG_FILE = os.path.expanduser("~/.dlipower.conf")
 def _call_it(params):  # pragma: no cover
     """indirect caller for instance methods and multiprocessing"""
     instance, name, args = params
-    kwargs = {}
-    return getattr(instance, name)(*args, **kwargs)
+    return getattr(instance, name)(*args)
 
 
 class DLIPowerException(Exception):
@@ -144,7 +143,7 @@ class DLIPowerException(Exception):
     pass
 
 
-class Outlet(object):
+class Outlet:
     """
     A power outlet class
     """
@@ -178,9 +177,7 @@ class Outlet(object):
         return """<table>
     <tr><th>Description</th><th>Outlet Number</th><th>State</th></tr>
     <tr><td>{0:s}</td><td>{1:s}</td><td>{2:s}</td></tr>
-</table>""".format(
-            self.description, self.outlet_number, self.state
-        )
+</table>""".format(self.description, self.outlet_number, self.state)
 
     @property
     def state(self):
@@ -223,7 +220,7 @@ class Outlet(object):
         self.rename(new_name)
 
 
-class PowerSwitch(object):
+class PowerSwitch:
     """Powerswitch class to manage the Digital Loggers Web power switch"""
 
     __len = 0
@@ -281,20 +278,27 @@ class PowerSwitch(object):
         :return: Number of outlets on the switch
         """
         if self.__len == 0:
-            self.__len = len(self.statuslist())
+            outlets = self.statuslist()
+            if outlets is None:
+                raise DLIPowerException("Unable to read outlet status")
+            self.__len = len(outlets)
         return self.__len
 
     def __repr__(self):
         """
         display the representation
         """
-        if not self.statuslist():
+        try:
+            outlets = self.statuslist()
+        except DLIPowerException:
+            outlets = None
+        if not outlets:
             return "Digital Loggers Web Powerswitch " "%s (UNCONNECTED)" % self.hostname
         output = "DLIPowerSwitch at %s\n" "Outlet\t%-15.15s\tState\n" % (
             self.hostname,
             "Name",
         )
-        for item in self.statuslist():
+        for item in outlets:
             output += "%d\t%-15.15s\t%s\n" % (item[0], item[1], item[2])
         return output
 
@@ -302,7 +306,11 @@ class PowerSwitch(object):
         """
         __repr__ in an html table format
         """
-        if not self.statuslist():
+        try:
+            outlets = self.statuslist()
+        except DLIPowerException:
+            outlets = None
+        if not outlets:
             return "Digital Loggers Web Powerswitch " "%s (UNCONNECTED)" % self.hostname
         output = (
             "<table>"
@@ -312,7 +320,7 @@ class PowerSwitch(object):
             "<th>Outlet Name</th>"
             "<th>Outlet State</th></tr>\n" % self.hostname
         )
-        for item in self.statuslist():
+        for item in outlets:
             output += "<tr><td>%d</td><td>%s</td><td>%s</td></tr>\n" % (
                 item[0],
                 item[1],
@@ -323,10 +331,13 @@ class PowerSwitch(object):
 
     def __getitem__(self, index):
         outlets = []
+        statuslist = self.statuslist()
+        if statuslist is None:
+            raise DLIPowerException("Unable to read outlet status")
         if isinstance(index, slice):
-            status = self.statuslist()[index.start : index.stop]
+            status = statuslist[index]
         else:
-            status = [self.statuslist()[index]]
+            status = [statuslist[index]]
         for outlet_status in status:
             power_outlet = Outlet(
                 switch=self,
@@ -355,10 +366,7 @@ class PowerSwitch(object):
                 response = self.session.get(
                     self.base_url, verify=False, timeout=self.login_timeout
                 )
-        except (
-            requests.exceptions.ConnectTimeout,
-            requests.exceptions.ConnectionError,
-        ):
+        except requests.exceptions.RequestException:
             self.session = None
             return
         soup = BeautifulSoup(response.text, "html.parser")
@@ -368,6 +376,11 @@ class PowerSwitch(object):
             value = field.get("value", "")
             if name:
                 fields[name] = value
+
+        if "Challenge" not in fields:
+            # Older switches use HTTP authentication instead of a login form.
+            self.session = None
+            return
 
         fields["Username"] = self.userid
         fields["Password"] = self.password
@@ -396,10 +409,7 @@ class PowerSwitch(object):
                 timeout=self.timeout,
                 verify=False,
             )
-        except (
-            requests.exceptions.ConnectTimeout,
-            requests.exceptions.ChunkedEncodingError,
-        ):
+        except requests.exceptions.RequestException:
             self.secure_login = False
             self.session = None
             return
@@ -412,15 +422,12 @@ class PowerSwitch(object):
     def load_configuration():
         """Return a configuration dictionary"""
         if os.path.isfile(CONFIG_FILE):
-            file_h = open(CONFIG_FILE, "r")
             try:
-                config = json.load(file_h)
+                with open(CONFIG_FILE, encoding="utf-8") as file_h:
+                    return json.load(file_h)
             except ValueError:
-                # Failed
-                return CONFIG_DEFAULTS
-            file_h.close()
-            return config
-        return CONFIG_DEFAULTS
+                pass
+        return CONFIG_DEFAULTS.copy()
 
     def save_configuration(self):
         """Update the configuration file with the object's settings"""
@@ -434,30 +441,26 @@ class PowerSwitch(object):
         config["timeout"] = self.timeout
 
         # Write it to disk
-        file_h = open(CONFIG_FILE, "w")
-        # Make sure the file perms are correct before we write data
-        # that can include the password into it.
-        if hasattr(os, "fchmod"):
-            os.fchmod(file_h.fileno(), 0o0600)
-        if file_h:
+        with open(CONFIG_FILE, "w", encoding="utf-8") as file_h:
+            # Restrict access before writing the password.
+            if hasattr(os, "fchmod"):
+                os.fchmod(file_h.fileno(), 0o0600)
             json.dump(config, file_h, sort_keys=True, indent=4)
-            file_h.close()
-        else:
-            raise DLIPowerException("Unable to open configuration file for write")
 
     def verify(self):
         """Verify we can reach the switch, returns true if ok"""
-        if self.geturl():
-            return True
-        return False
+        try:
+            return bool(self.geturl())
+        except DLIPowerException:
+            return False
 
     def geturl(self, url="index.htm"):
         """
-        Get a URL from the userid/password protected powerswitch page Return None on failure
+        Get a protected powerswitch page. Raise DLIPowerException on failure.
         """
         full_url = "%s/%s" % (self.base_url, url)
-        result = None
-        request = None
+        last_error = None
+        status_code = None
         logger.debug(f"Requesting url: {full_url}")
         for i in range(0, self.retries):
             try:
@@ -479,19 +482,22 @@ class PowerSwitch(object):
                         verify=False,
                         allow_redirects=True,
                     )  # nosec
-            except requests.exceptions.RequestException as e:
+            except requests.exceptions.RequestException as error:
+                last_error = error
+                status_code = None
                 logger.warning(
-                    "Request timed out - %d retries left.", self.retries - i - 1
+                    "Request failed - %d retries left: %s", self.retries - i - 1, error
                 )
-                logger.exception("Caught exception %s", str(e))
                 continue
-            if request.status_code == 200:
-                result = request.content
-                break
-        if request is not None:
-            logger.debug("Response code: %s", request.status_code)
-        logger.debug(f"Response content: {result}")
-        return result
+            last_error = None
+            status_code = request.status_code
+            logger.debug("Response code: %s", status_code)
+            if status_code == 200:
+                return request.content
+        message = f"Communication failure with {self.hostname}"
+        if status_code is not None:
+            message += f" (HTTP {status_code})"
+        raise DLIPowerException(message) from last_error
 
     def determine_outlet(self, outlet=None):
         """Get the correct outlet number from the outlet passed in, this
@@ -499,23 +505,20 @@ class PowerSwitch(object):
         returned outlet is an int
         """
         outlets = self.statuslist()
-        if outlet and outlets and (isinstance(outlet, str) or isinstance(outlet, int)):
+        if outlets is None:
+            raise DLIPowerException("Unable to read outlet status")
+        if isinstance(outlet, str):
             for plug in outlets:
                 plug_name = plug[1]
-                plug_number = int(plug[0])
-                if isinstance(outlet, str):
-                    if plug_name and plug_name.strip() == outlet.strip():
-                        return plug_number
-                elif isinstance(outlet, int):
-                    if plug_number and plug_number == outlet:
-                        return plug_number
+                if plug_name and plug_name.strip() == outlet.strip():
+                    return int(plug[0])
         try:
             outlet_int = int(outlet)
-            if outlet_int <= 0 or outlet_int > self.__len__():
-                raise DLIPowerException("Outlet number %d out of range" % outlet_int)
+        except (TypeError, ValueError, OverflowError) as error:
+            raise DLIPowerException("Outlet name '%s' unknown" % outlet) from error
+        if outlet_int > 0 and any(int(plug[0]) == outlet_int for plug in outlets):
             return outlet_int
-        except ValueError:
-            raise DLIPowerException("Outlet name '%s' unknown" % outlet)
+        raise DLIPowerException("Outlet number %d out of range" % outlet_int)
 
     def get_outlet_name(self, outlet=0):
         """Return the name of the outlet"""
@@ -529,7 +532,7 @@ class PowerSwitch(object):
 
     def set_outlet_name(self, outlet=0, name="Unknown"):
         """Set the name of an outlet"""
-        self.determine_outlet(outlet)
+        outlet = self.determine_outlet(outlet)
         self.geturl(url="unitnames.cgi?outname%s=%s" % (outlet, quote(name)))
         return self.get_outlet_name(outlet) == name
 
@@ -550,14 +553,18 @@ class PowerSwitch(object):
         return self.status(outlet) != "ON"
 
     def cycle(self, outlet=0):
-        """Cycle power to an outlet
-        Note: If an outlet is powered off, it will turn it on
+        """Cycle power using the switch's native command, or turn on an off outlet.
+
+        False means the command succeeded, True means the operation failed.
+        Communication failures raise DLIPowerException. The switch performs
+        the cycle asynchronously after accepting the command.
         """
-        if self.status(outlet) == "OFF":
-            self.on(outlet)
-        else:
-            self.geturl(url="outlet?%d=CCL" % self.determine_outlet(outlet))
-        return False
+        state = self.status(outlet)
+        if state == "OFF":
+            return self.on(outlet)
+        if state != "ON":
+            return True
+        return self.geturl(url="outlet?%d=CCL" % self.determine_outlet(outlet)) is None
 
     def statuslist(self):
         """Return the status of all outlets in a list,
@@ -569,18 +576,18 @@ class PowerSwitch(object):
         soup = BeautifulSoup(url, "html.parser")
         # Get the root of the table containing the port status info
         try:
-            root = soup.findAll("td", text="1")[0].parent.parent.parent
+            root = soup.find_all("td", string="1")[0].parent.parent.parent
         except IndexError:
             # Finding the root of the table with the outlet info failed
             # try again assuming we're seeing the table for a user
             # account instead of the admin account (tables are different)
             try:
                 self._is_admin = False
-                root = soup.findAll("th", text="#")[0].parent.parent.parent
+                root = soup.find_all("th", string="#")[0].parent.parent.parent
             except IndexError:
                 return None
-        for temp in root.findAll("tr"):
-            columns = temp.findAll("td")
+        for temp in root.find_all("tr"):
+            columns = temp.find_all("td")
             if len(columns) == 5:
                 plugnumber = columns[0].string
                 hostname = columns[1].string
@@ -592,11 +599,15 @@ class PowerSwitch(object):
 
     def printstatus(self):
         """Print the status off all the outlets as a table to stdout"""
-        if not self.statuslist():
+        try:
+            outlets = self.statuslist()
+        except DLIPowerException:
+            outlets = None
+        if not outlets:
             print("Unable to communicate to the Web power switch at %s" % self.hostname)
             return None
         print("Outlet\t%-15.15s\tState" % "Name")
-        for item in self.statuslist():
+        for item in outlets:
             print("%d\t%-15.15s\t%s" % (item[0], item[1], item[2]))
         return
 
@@ -626,17 +637,14 @@ class PowerSwitch(object):
                 return result
             else:
                 return [result]
-        pool = multiprocessing.Pool(processes=len(outlets))
-        result = [
-            value
-            for value in pool.imap(
-                _call_it,
-                [(self, command, (outlet,)) for outlet in outlets],
-                chunksize=1,
+        with multiprocessing.Pool(processes=len(outlets)) as pool:
+            result = list(
+                pool.imap(
+                    _call_it,
+                    [(self, command, (outlet,)) for outlet in outlets],
+                    chunksize=1,
+                )
             )
-        ]
-        pool.close()
-        pool.join()
         if isinstance(result[0], bool):
             for value in result:
                 if value:

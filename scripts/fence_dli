@@ -1,4 +1,4 @@
-#!/usr/bin/python
+#!/usr/bin/env python3
 # Copyright (c) 2009-2015, Dwight Hubbard
 # Copyrights licensed under the New BSD License
 # See the accompanying LICENSE.txt file for terms.
@@ -17,7 +17,6 @@ network power switches:
 
 It may work for other models of Digital Loggers power switches as well
 """
-from __future__ import print_function
 import dlipower
 import sys
 
@@ -76,26 +75,30 @@ if __name__ == "__main__":
     if 'timeout' not in options.keys():
         options['timeout'] = None
 
-    switch = dlipower.powerswitch(
+    switch = dlipower.PowerSwitch(
         hostname=options['ipaddr'],
         userid=options['login'],
         password=options['passwd'],
         timeout=options['timeout'],
         cycletime=options['cycletime']
     )
-    if options['action'].lower() in ['off']:
-        sys.exit(switch.off(int(options['port'])))
-    if options['action'].lower() in ['on']:
-        sys.exit(switch.on(int(options['port'])))
-    if options['action'].lower() in ['reboot']:
-        sys.exit(switch.cycle(int(options['port'])))
-    if options['action'].lower() in ['status']:
-        status = switch.status(int(options['port']))
-        if status == 'ON':
-            sys.exit(0)
-        if status == 'Unknown':
-            sys.exit(1)
-        if status == 'OFF':
-            sys.exit(2)
-    if options['action'].lower() in ['list', 'monitor']:
-        sys.exit(switch.printstatus())
+    try:
+        if options['action'].lower() in ['off']:
+            sys.exit(switch.off(int(options['port'])))
+        if options['action'].lower() in ['on']:
+            sys.exit(switch.on(int(options['port'])))
+        if options['action'].lower() in ['reboot']:
+            sys.exit(switch.cycle(int(options['port'])))
+        if options['action'].lower() in ['status']:
+            status = switch.status(int(options['port']))
+            if status == 'ON':
+                sys.exit(0)
+            if status == 'Unknown':
+                sys.exit(1)
+            if status == 'OFF':
+                sys.exit(2)
+        if options['action'].lower() in ['list', 'monitor']:
+            sys.exit(switch.printstatus())
+    except dlipower.DLIPowerException as error:
+        print(error, file=sys.stderr)
+        sys.exit(1)
