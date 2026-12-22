@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: dlipower contributors
+# SPDX-License-Identifier: BSD-3-Clause
+
 """Network-independent tests for communications, restricted outlets and cycling."""
 
 import io

@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: 2009-2015 Dwight Hubbard
+SPDX-License-Identifier: BSD-3-Clause
+-->
+
 [![Build Status](https://cd.screwdriver.cd/pipelines/5669/badge?nocache=true)](https://cd.screwdriver.cd/pipelines/5669)
 [![Package](https://img.shields.io/badge/package-pypi-blue.svg)](https://pypi.org/project/dlipower/)
 [![Codestyle](https://img.shields.io/badge/code%20style-pep8-blue.svg)](https://www.python.org/dev/peps/pep-0008/)

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: dlipower contributors
+# SPDX-License-Identifier: BSD-3-Clause
+
 # Digital Loggers Inc Live test hosts
 pro.digital-loggers.com
 lpc.digital-loggers.com

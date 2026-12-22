@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: dlipower contributors
+# SPDX-License-Identifier: BSD-3-Clause
+
 [run]
 branch = True
 source = dlipower

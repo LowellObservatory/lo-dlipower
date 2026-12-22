@@ -1,4 +1,5 @@
-# -*- coding: utf-8 -*-
+# SPDX-FileCopyrightText: 2012-2015 Dwight Hubbard
+# SPDX-License-Identifier: BSD-3-Clause
 #
 # redislite documentation build configuration file, created by
 # sphinx-quickstart on Fri Mar  6 22:27:18 2015.

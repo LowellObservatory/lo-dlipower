@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-# Copyright (c) 2009-2015, Dwight Hubbard
-# Copyrights licensed under the New BSD License
-# See the accompanying LICENSE.txt file for terms.
+# SPDX-FileCopyrightText: 2009-2015 Dwight Hubbard
+# SPDX-License-Identifier: BSD-3-Clause
 
 """
 Stonith Agent for Digital Loggers Network Power Switches

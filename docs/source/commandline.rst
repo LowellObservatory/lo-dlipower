@@ -1,3 +1,6 @@
+.. SPDX-FileCopyrightText: 2009-2015 Dwight Hubbard
+.. SPDX-License-Identifier: BSD-3-Clause
+
 COMMAND LINE USAGE
 ******************
 The dlipower package provides two scripts.
